@@ -14,7 +14,7 @@ const globalAppStyles = css`
     --accent-border: rgba(170, 59, 255, 0.5);
     --social-bg: rgba(244, 243, 236, 0.5);
     --delete-btn: rgb(252, 51, 51);
-    --hover: rgb(255, 104, 104)
+    --hover: rgb(255, 104, 104); 
     --shadow:
       rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
@@ -24,7 +24,7 @@ const globalAppStyles = css`
 
     font: 18px/145% var(--sans);
     letter-spacing: 0.18px;
-    color-scheme: light dark;
+    color-scheme: light;
     color: var(--text);
     background: var(--bg);
     font-synthesis: none;
