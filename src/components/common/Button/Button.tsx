@@ -1,5 +1,5 @@
-import { ButtonComponent } from "./styles";
 import { type ButtonProps } from "./types";
+import { ButtonComponent } from "./styles";
 
 function Button({
   name,
@@ -10,10 +10,10 @@ function Button({
 }: ButtonProps) {
   return (
     <ButtonComponent
+      disabled={disabled}
+      $isRed={isRed}
       onClick={onClick}
       type={type}
-      $isRed={isRed}
-      disabled={disabled}
     >
       {name}
     </ButtonComponent>

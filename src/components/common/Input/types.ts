@@ -1,4 +1,4 @@
-import type { ChangeEvent } from "react";
+import { type ChangeEvent } from "react";
 
 export interface InputProps {
   id: string;
@@ -9,6 +9,6 @@ export interface InputProps {
   error?: undefined | string;
   disabled?: boolean;
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
-  value?: string;
+  value?: string | number;
   asterisk?: string;
 }

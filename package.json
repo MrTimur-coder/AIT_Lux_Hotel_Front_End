@@ -13,11 +13,9 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "axios": "^1.23.0",
-    "formik": "^2.4.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8",
-    "react-toastify": "^11.2.0",
+    "react-router": "^8.5.5",
     "uuid": "^14.0.3"
   },
   "devDependencies": {
