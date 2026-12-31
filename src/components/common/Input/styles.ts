@@ -1,6 +1,6 @@
 import styled from "@emotion/styled";
 
-interface InputComponentStylesPrpps {
+interface InputComponentStyles {
   $error: string | undefined;
 }
 
@@ -27,7 +27,7 @@ export const Label = styled.label`
   color: hsl(0, 0%, 44%);
 `;
 
-export const InputComponent = styled.input<InputComponentStylesPrpps>`
+export const InputComponent = styled.input<InputComponentStyles>`
   width: 100%;
   height: 50px;
   border: 1px solid

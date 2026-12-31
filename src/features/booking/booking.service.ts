@@ -2,7 +2,7 @@ import { apiClient } from "../../utils/apiClient";
 
 import { type User } from "../users/users.types";
 
-export const BookRoom = async (
+export const bookRoom = async (
   userId: number,
   roomId: number,
 ): Promise<User> => {

@@ -1,28 +1,21 @@
 import { Global, css } from "@emotion/react";
 
-const isBlackTheme = false;
-
 const globalAppStyles = css`
   :root {
     --text: #6b6375;
     --text-h: #08060d;
     --bg: #fff;
     --border: #e5e4e7;
-    --code-bg: #f4f3ec;
     --accent: rgb(170, 59, 255);
     --accent-bg: rgba(170, 59, 255, 0.1);
-    --accent-border: rgba(170, 59, 255, 0.5);
-    --social-bg: rgba(244, 243, 236, 0.5);
     --delete-btn: rgb(252, 51, 51);
-    --hover: rgb(255, 104, 104); 
     --shadow:
       rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
     --sans: system-ui, "Segoe UI", Roboto, sans-serif;
     --heading: system-ui, "Segoe UI", Roboto, sans-serif;
-    --mono: ui-monospace, Consolas, monospace;
 
-    font: 18px/145% var(--sans);
+    font: 18px/1.45 var(--sans);
     letter-spacing: 0.18px;
     color-scheme: light;
     color: var(--text);
@@ -56,11 +49,20 @@ const globalAppStyles = css`
     margin: 0;
     padding: 0;
   }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: var(--text-h);
+    font-family: var(--heading);
+  }
   #root {
     display: flex;
     flex-direction: column;
     min-height: 100%;
-    background-color: ${isBlackTheme ? "black" : "white"};
+    background-color: var(--bg);
   }
 `;
 

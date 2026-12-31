@@ -1,6 +1,6 @@
-export const ROOM_TYPES = ["STANDARD", "PREMIUM", "LUX"] as const; 
+export const ROOM_TYPES = ["STANDARD", "PREMIUM", "LUX"] as const;
 
-export type RoomType = (typeof ROOM_TYPES)[number]; 
+export type RoomType = (typeof ROOM_TYPES)[number];
 
 export interface Room {
   id: number;

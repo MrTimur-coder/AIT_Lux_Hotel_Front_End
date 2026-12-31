@@ -16,7 +16,7 @@ const generateButtonColor = (isRed: boolean, disabled: boolean | undefined) => {
   }
 };
 
-const generateButtonColorOnhover = (
+const generateButtonColorOnHover = (
   isRed: boolean,
   disabled: boolean | undefined,
 ) => {
@@ -49,6 +49,6 @@ export const ButtonComponent = styled.button<ButtonComponentStyles>`
 
   &:hover {
     background-color: ${({ $isRed, disabled }) =>
-      generateButtonColorOnhover($isRed, disabled)};
+      generateButtonColorOnHover($isRed, disabled)};
   }
 `;
