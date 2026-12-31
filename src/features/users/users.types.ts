@@ -1,8 +1,8 @@
-import {type Room} from '../rooms/rooms.types'; 
+import { type Room } from "../rooms/rooms.types";
 
-export const USER_ROLES = ["CLIENT", "ADMIN"] as const; 
+export const USER_ROLES = ["CLIENT", "ADMIN"] as const;
 
-export type UserRole = (typeof USER_ROLES) [number]; 
+export type UserRole = (typeof USER_ROLES)[number];
 
 export interface User {
   id: number;
@@ -10,6 +10,7 @@ export interface User {
   email: string;
   phone: string;
   room: Room | null;
+  userType: UserRole;
   active: boolean;
 }
 
@@ -24,5 +25,3 @@ export interface UpdateUserData {
   newName?: string;
   newPhone?: string;
 }
-
-

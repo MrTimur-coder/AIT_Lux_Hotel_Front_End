@@ -1,6 +1,6 @@
 # AIT Lux Hotel: фронтенд по шагам
 
-Идите сверху вниз: каждый шаг использует файлы из предыдущих. После каждого шага выполняйте `npx tsc -b`. Ошибок быть не должно.
+Шаги 1–6 уже сделаны, продолжайте с **шага 7**. Идите сверху вниз: каждый шаг использует файлы из предыдущих. После каждого шага выполняйте `npx tsc -b`. Ошибок быть не должно.
 
 | Обозначение | Значение |
 |---|---|
@@ -8,27 +8,20 @@
 | **Заменить** | Файл есть: замените всё содержимое |
 | **Изменить** | Поменяйте только указанные строки |
 
-## Что уже готово
-
-| Где | Что |
-|---|---|
-| Фронтенд | `Button`, `Input`, `GlobalStyles`, `axios`, Emotion |
-| Бэкенд | Порядок маршрутов в `users.controller.ts` и удаление номера в `rooms.service.ts` уже исправлены |
-
 ## План
 
-| Шаг | Что появится | Что проверить в браузере |
+| Шаг | Что появится | Статус или проверка в браузере |
 |---|---|---|
-| 1 | Настройка проекта | `http://localhost:5173/api/rooms` показывает JSON |
-| 2 | Общие функции | – |
-| 3 | Типы данных | – |
-| 4 | Запросы к бэкенду | – |
-| 5 | Компоненты `Select`, `Spinner`, `Modal` | – |
-| 6 | Текущий пользователь | – |
-| 7 | Header, Footer, маршруты | Видны меню и подвал |
+| 1 | Настройка проекта, прокси `/api` | Готово |
+| 2 | Общие функции | Готово |
+| 3 | Типы данных | Готово |
+| 4 | Запросы к бэкенду | Готово |
+| 5 | Компоненты `Button`, `Input`, `Select`, `Spinner`, `Modal` | Готово |
+| 6 | Текущий пользователь и токен | Готово, подключается в шаге 7 |
+| 7 | Маршруты в `routes.ts`, Header, Footer | Видны меню и подвал |
 | 8 | Список номеров и фильтры | `/rooms` |
 | 9 | Страница номера и бронирование | `/rooms/1` |
-| 10 | Регистрация и профиль | `/register`, `/profile` |
+| 10 | Вход, регистрация и профиль | `/login`, `/register`, `/profile` |
 | 11 | AI-чат и главная | `/` |
 | 12 | Админка | `/admin` |
 | 13 | Фото и дизайн из Figma | Внешний вид |
@@ -36,579 +29,142 @@
 
 ---
 
-## Шаг 1. Настройка проекта
+## Что уже готово (шаги 1–6)
 
-В терминале, в папке фронтенда:
+| Файл | Что в нём |
+|---|---|
+| `vite.config.ts` | Прокси: `/api/rooms` → `http://localhost:3000/rooms` |
+| `src/utils/apiClient.ts` | `apiClient` сам добавляет токен к каждому запросу; `getErrorMessage` достаёт текст ошибки |
+| `src/utils/tokenStorage.ts` | Чтение, сохранение и удаление токена в `localStorage` |
+| `src/utils/formatPrice.ts` | Вид цены, сейчас в долларах. Бэкенд валюту не указывает |
+| `src/features/*/*.types.ts` | Типы, которые повторяют DTO бэкенда |
+| `src/features/*/*.service.ts` | Одна функция = один маршрут бэкенда. Компоненты не вызывают axios сами |
+| `src/components/common/` | Общие компоненты |
+| `src/context/` | `CurrentUserProvider` хранит пользователя, `useCurrentUser()` его читает |
 
-```bash
-npm install react-router
-npm uninstall uuid
-```
+### Маршруты бэкенда
 
-| Файл | Действие | Зачем |
+| Функция | Маршрут | Кому разрешён |
 |---|---|---|
-| `src/styles/GlobalStyles.tsx` | **Изменить** `color-scheme: light, dark;` на `color-scheme: light;` | Запятая здесь недопустима, а фон у нас всегда белый |
-| `index.html` | **Изменить** `<title>` на `AIT Lux Hotel` | Название вкладки |
-| `vite.config.ts` | **Заменить** | Прокси: браузер обращается к `/api`, Vite передаёт запрос бэкенду. CORS не нужен |
+| `register` | `POST /auth/register` | Всем |
+| `login` | `POST /auth/login` | Всем |
+| `getMe` | `GET /auth/me` | Вошедшим |
+| `getRooms`, `getRoomById` | `GET /rooms`, `GET /rooms/:id` | Всем |
+| `createRoom`, `setRoomType`, `deleteRoom` | `POST /rooms`, `PUT /rooms/:id/type/:roomType`, `DELETE /rooms/:id` | Админу |
+| `updateUser`, `deleteUser` | `PUT /users/:id`, `DELETE /users/:id` | Себе и админу |
+| `bookRoom`, `cancelBooking` | `PUT /users/:userId/:roomId`, `PUT /users/cancel/:userId` | Себе и админу |
+| `getUsers`, `restoreUser`, `setUserRole` | `GET /users`, `PUT /users/:id/restore`, `PUT /users/:userId/set-role/:role` | Админу |
+| `askAi` (шаг 11) | `POST /ai/chatAi` | Всем |
 
-**`vite.config.ts`**
+Нет токена или он истёк (срок – 1 день): ответ 401. Не хватает прав: 403.
 
-```ts
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+### Что даёт `useCurrentUser()`
 
-// https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    proxy: {
-      // /api/rooms -> http://localhost:3000/rooms
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
-    },
-  },
-})
-```
-
-**Проверка:** запустите бэкенд (`npm run start:dev`), затем фронтенд (`npm run dev`) и откройте `http://localhost:5173/api/rooms`.
-
----
-
-## Шаг 2. Общие функции
-
-**Создать** папку `src/utils`.
-
-| Файл | Зачем |
+| Поле | Когда использовать |
 |---|---|
-| `apiClient.ts` | Один настроенный axios и понятный текст ошибки |
-| `formatPrice.ts` | Одинаковый вид цены. Бэкенд валюту не указывает, здесь выбран евро: при необходимости замените `EUR` |
+| `user` | Текущий пользователь или `null` |
+| `isLoading` | После F5, пока пользователь загружается по токену |
+| `signIn(accessToken)` | После входа и регистрации |
+| `signOut()` | При выходе и после удаления профиля |
+| `setUser(user)` | Данные изменились: бронь, отмена, редактирование профиля |
 
-**`src/utils/apiClient.ts`**
+### Как создать новый компонент
 
-```ts
-import axios from "axios";
-
-export const apiClient = axios.create({ baseURL: "/api" });
-
-// NestJS returns message as a string or, for validation errors, as an array
-export const getErrorMessage = (error: unknown): string => {
-  if (axios.isAxiosError(error)) {
-    const message = error.response?.data?.message;
-
-    if (Array.isArray(message)) {
-      return message.join(". ");
-    }
-    if (typeof message === "string") {
-      return message;
-    }
-    return "Server is not available. Please try again later";
-  }
-
-  return "Something went wrong";
-};
-```
-
-**`src/utils/formatPrice.ts`**
-
-```ts
-export const formatPrice = (price: number): string =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(
-    price,
-  );
-```
-
----
-
-## Шаг 3. Типы данных
-
-Типы повторяют DTO бэкенда. `enum` не используем: в `tsconfig.app.json` включён `erasableSyntaxOnly`, который его запрещает. Вместо него массив `as const`.
-
-**`src/features/rooms/rooms.types.ts`**
-
-```ts
-export const ROOM_TYPES = ["STANDARD", "PREMIUM", "LUX"] as const;
-
-export type RoomType = (typeof ROOM_TYPES)[number];
-
-export interface Room {
-  id: number;
-  number: number;
-  numberOfRooms: number;
-  type: RoomType;
-  pricePerNight: number;
-  isBooked: boolean;
-}
-
-export interface CreateRoomData {
-  number: number;
-  numberOfRooms: number;
-  type: RoomType;
-  pricePerNight: number;
-}
-```
-
-**`src/features/users/users.types.ts`**
-
-```ts
-import { type Room } from "../rooms/rooms.types";
-
-export const USER_ROLES = ["CLIENT", "ADMIN"] as const;
-
-export type UserRole = (typeof USER_ROLES)[number];
-
-export interface User {
-  id: number;
-  name: string;
-  email: string;
-  phone: string;
-  room: Room | null;
-  active: boolean;
-}
-
-export interface CreateUserData {
-  name: string;
-  email: string;
-  password: string;
-  phone: string;
-}
-
-export interface UpdateUserData {
-  newName?: string;
-  newPhone?: string;
-}
-```
-
----
-
-## Шаг 4. Запросы к бэкенду
-
-Одна функция = один маршрут контроллера. Компоненты не вызывают axios сами.
-
-| Файл | Контроллер на бэкенде |
-|---|---|
-| `rooms.service.ts` | `rooms.controller.ts` |
-| `users.service.ts` | `users.controller.ts` |
-| `booking.service.ts` | `users.controller.ts` (бронь и отмена) |
-
-**`src/features/rooms/rooms.service.ts`**
-
-```ts
-import { apiClient } from "../../utils/apiClient";
-import { type CreateRoomData, type Room, type RoomType } from "./rooms.types";
-
-export const getRooms = async (): Promise<Room[]> => {
-  const response = await apiClient.get<Room[]>("/rooms");
-  return response.data;
-};
-
-export const getRoomById = async (id: number): Promise<Room> => {
-  const response = await apiClient.get<Room>(`/rooms/${id}`);
-  return response.data;
-};
-
-export const createRoom = async (data: CreateRoomData): Promise<Room> => {
-  const response = await apiClient.post<Room>("/rooms", data);
-  return response.data;
-};
-
-export const setRoomType = async (
-  id: number,
-  type: RoomType,
-): Promise<void> => {
-  await apiClient.put(`/rooms/${id}/type/${type}`);
-};
-
-export const deleteRoom = async (id: number): Promise<void> => {
-  await apiClient.delete(`/rooms/${id}`);
-};
-```
-
-**`src/features/users/users.service.ts`**
-
-```ts
-import { apiClient } from "../../utils/apiClient";
-import {
-  type CreateUserData,
-  type UpdateUserData,
-  type User,
-  type UserRole,
-} from "./users.types";
-
-export const createUser = async (data: CreateUserData): Promise<User> => {
-  const response = await apiClient.post<User>("/users", data);
-  return response.data;
-};
-
-export const getUsers = async (): Promise<User[]> => {
-  const response = await apiClient.get<User[]>("/users");
-  return response.data;
-};
-
-export const getUserById = async (id: number): Promise<User> => {
-  const response = await apiClient.get<User>(`/users/${id}`);
-  return response.data;
-};
-
-export const updateUser = async (
-  id: number,
-  data: UpdateUserData,
-): Promise<User> => {
-  const response = await apiClient.put<User>(`/users/${id}`, data);
-  return response.data;
-};
-
-export const deleteUser = async (id: number): Promise<void> => {
-  await apiClient.delete(`/users/${id}`);
-};
-
-export const restoreUser = async (id: number): Promise<User> => {
-  const response = await apiClient.put<User>(`/users/${id}/restore`);
-  return response.data;
-};
-
-export const setUserRole = async (
-  id: number,
-  role: UserRole,
-): Promise<void> => {
-  await apiClient.put(`/users/${id}/set-role/${role}`);
-};
-```
-
-**`src/features/booking/booking.service.ts`**
-
-```ts
-import { apiClient } from "../../utils/apiClient";
-import { type User } from "../users/users.types";
-
-export const bookRoom = async (
-  userId: number,
-  roomId: number,
-): Promise<User> => {
-  const response = await apiClient.put<User>(`/users/${userId}/${roomId}`);
-  return response.data;
-};
-
-export const cancelBooking = async (userId: number): Promise<User> => {
-  const response = await apiClient.put<User>(`/users/cancel/${userId}`);
-  return response.data;
-};
-```
-
----
-
-## Шаг 5. Как создать новый компонент
-
-Порядок всегда один, как в ваших `Button` и `Input`. Разберём на `Select`: он нужен для фильтров и админки.
+Порядок всегда один. Образец – ваш `Select` в `src/components/common/Select/`.
 
 | № | Действие | Файл |
 |---|---|---|
 | 1 | Создать папку с именем компонента | `src/components/common/Select/` |
-| 2 | Описать, что компонент получает (props) | `types.ts` |
+| 2 | Описать, что компонент получает (props). Если props нет, как у `Spinner`, файл не нужен | `types.ts` |
 | 3 | Описать внешний вид | `styles.ts` |
 | 4 | Соединить всё в компоненте | `Select.tsx` |
 | 5 | Импортировать и использовать | любая страница |
 
-**1–2. Папка и типы.** Что меняется от места к месту, то и становится props.
+Пример шагов 2–4 (не вставляйте его в проект):
 
-**`src/components/common/Select/types.ts`**
-
-```ts
-import { type ChangeEvent } from "react";
-
-export interface SelectOption {
-  value: string;
-  label: string;
+```tsx
+// types.ts: everything that changes from place to place becomes a prop
+export interface BadgeProps {
+  text: string;
+  isRed?: boolean;
 }
 
-export interface SelectProps {
-  id: string;
-  name: string;
-  label: string;
-  value: string;
-  options: SelectOption[];
-  onChange: (event: ChangeEvent<HTMLSelectElement>) => void;
-}
-```
-
-**3. Стили.**
-
-**`src/components/common/Select/styles.ts`**
-
-```ts
+// styles.ts: $ means the prop is only for styles and does not get into HTML
 import styled from "@emotion/styled";
 
-export const SelectWrapper = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+export const BadgeComponent = styled.span<{ $isRed: boolean }>`
+  color: ${({ $isRed }) => ($isRed ? "red" : "green")};
 `;
 
-export const Label = styled.label`
-  font-size: 17px;
-  color: hsl(0, 0%, 44%);
-`;
+// Badge.tsx
+import { type BadgeProps } from "./types";
+import { BadgeComponent } from "./styles";
 
-export const SelectComponent = styled.select`
-  width: 100%;
-  height: 50px;
-  padding: 0 12px;
-  border: 1px solid #3f3f3f;
-  border-radius: 4px;
-  background-color: white;
-  font-size: 17px;
-`;
-```
-
-**4. Компонент.** `value` и `onChange` приходят снаружи: значение хранит страница, а не `Select`.
-
-**`src/components/common/Select/Select.tsx`**
-
-```tsx
-import { type SelectProps } from "./types";
-import { Label, SelectComponent, SelectWrapper } from "./styles";
-
-function Select({ id, name, label, value, options, onChange }: SelectProps) {
-  return (
-    <SelectWrapper>
-      <Label htmlFor={id}>{label}</Label>
-      <SelectComponent id={id} name={name} value={value} onChange={onChange}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </SelectComponent>
-    </SelectWrapper>
-  );
+function Badge({ text, isRed = false }: BadgeProps) {
+  return <BadgeComponent $isRed={isRed}>{text}</BadgeComponent>;
 }
 
-export default Select;
+export default Badge;
 ```
 
-**5. Использование** (пример, никуда вставлять не нужно):
+Шаг 5, использование на странице:
 
 ```tsx
-const [type, setType] = useState("LUX");
-
-<Select
-  id="type"
-  name="type"
-  label="Type"
-  value={type}
-  options={[
-    { value: "STANDARD", label: "Standard" },
-    { value: "LUX", label: "Lux" },
-  ]}
-  onChange={(event) => setType(event.target.value)}
-/>
+<Badge text="Booked" isRed />
 ```
 
-### Spinner
-
-У него нет props, поэтому `types.ts` не нужен.
-
-**`src/components/common/Spinner/styles.ts`**
-
-```ts
-import styled from "@emotion/styled";
-import { keyframes } from "@emotion/react";
-
-const spin = keyframes`
-  to {
-    transform: rotate(360deg);
-  }
-`;
-
-export const SpinnerComponent = styled.div`
-  width: 48px;
-  height: 48px;
-  margin: 40px auto;
-  border: 5px solid var(--accent-bg);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: ${spin} 1s linear infinite;
-`;
-```
-
-**`src/components/common/Spinner/Spinner.tsx`**
-
-```tsx
-import { SpinnerComponent } from "./styles";
-
-function Spinner() {
-  return <SpinnerComponent role="status" aria-label="Loading" />;
-}
-
-export default Spinner;
-```
-
-### Modal
-
-`children` – это всё, что стоит между `<Modal>` и `</Modal>`.
-
-**`src/components/common/Modal/types.ts`**
-
-```ts
-import { type ReactNode } from "react";
-
-export interface ModalProps {
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-}
-```
-
-**`src/components/common/Modal/styles.ts`**
-
-```ts
-import styled from "@emotion/styled";
-
-export const Overlay = styled.div`
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background-color: rgba(0, 0, 0, 0.5);
-`;
-
-export const ModalWindow = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  width: 100%;
-  max-width: 440px;
-  padding: 24px;
-  border-radius: 8px;
-  background-color: white;
-`;
-```
-
-**`src/components/common/Modal/Modal.tsx`**
-
-```tsx
-import { type ModalProps } from "./types";
-import { ModalWindow, Overlay } from "./styles";
-import Button from "../Button/Button";
-
-function Modal({ title, children, onClose }: ModalProps) {
-  return (
-    <Overlay>
-      <ModalWindow role="dialog" aria-modal="true" aria-label={title}>
-        <h2>{title}</h2>
-        {children}
-        <Button name="Close" onClick={onClose} />
-      </ModalWindow>
-    </Overlay>
-  );
-}
-
-export default Modal;
-```
-
----
-
-## Шаг 6. Текущий пользователь
-
-На бэкенде нет входа (login), поэтому запоминаем `id` пользователя в `localStorage`. После F5 загружаем его снова.
-
-| Файл | Зачем |
+| Где создавать | Какие компоненты |
 |---|---|
-| `useCurrentUser.ts` | Контекст и хук для чтения |
-| `CurrentUserContext.tsx` | Компонент, который хранит пользователя |
-
-Файлов два, потому что ESLint в этом проекте требует, чтобы файл с компонентом экспортировал только компоненты.
-
-**`src/context/useCurrentUser.ts`**
-
-```ts
-import { createContext, useContext } from "react";
-import { type User } from "../features/users/users.types";
-
-export interface CurrentUserContextValue {
-  user: User | null;
-  isLoading: boolean;
-  setUser: (user: User | null) => void;
-}
-
-export const CurrentUserContext = createContext<CurrentUserContextValue | null>(
-  null,
-);
-
-export const useCurrentUser = (): CurrentUserContextValue => {
-  const context = useContext(CurrentUserContext);
-
-  if (!context) {
-    throw new Error("useCurrentUser must be used inside CurrentUserProvider");
-  }
-
-  return context;
-};
-```
-
-**`src/context/CurrentUserContext.tsx`**
-
-```tsx
-import { useEffect, useState, type ReactNode } from "react";
-import { isAxiosError } from "axios";
-
-import { type User } from "../features/users/users.types";
-import { getUserById } from "../features/users/users.service";
-import { CurrentUserContext } from "./useCurrentUser";
-
-const STORAGE_KEY = "currentUserId";
-
-function CurrentUserProvider({ children }: { children: ReactNode }) {
-  const [user, setUserState] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(
-    () => localStorage.getItem(STORAGE_KEY) !== null,
-  );
-
-  // After F5: read the saved id and load the user again
-  useEffect(() => {
-    const savedId = localStorage.getItem(STORAGE_KEY);
-
-    if (!savedId) {
-      return;
-    }
-
-    getUserById(Number(savedId))
-      .then(setUserState)
-      .catch((error: unknown) => {
-        // Forget the id only if this user no longer exists
-        if (isAxiosError(error) && error.response?.status === 404) {
-          localStorage.removeItem(STORAGE_KEY);
-        }
-      })
-      .finally(() => setIsLoading(false));
-  }, []);
-
-  const setUser = (newUser: User | null) => {
-    if (newUser) {
-      localStorage.setItem(STORAGE_KEY, String(newUser.id));
-    } else {
-      localStorage.removeItem(STORAGE_KEY);
-    }
-    setUserState(newUser);
-  };
-
-  return (
-    <CurrentUserContext value={{ user, isLoading, setUser }}>
-      {children}
-    </CurrentUserContext>
-  );
-}
-
-export default CurrentUserProvider;
-```
+| `src/components/common/` | Нужны на разных страницах: `Button`, `Input` |
+| `src/components/layout/` | Каркас сайта: `Header`, `Footer` |
+| `src/features/<name>/components/` | Относятся к одной теме: `RoomCard`, `AiChat` |
+| `src/pages/` | Страницы |
 
 ---
 
 ## Шаг 7. Каркас и маршруты
+
+**Создать** `routes.ts`. Все адреса сайта хранятся только здесь, в остальных файлах пишем `ROUTES.ROOMS`, а не `"/rooms"`:
+
+**`src/constants/routes.ts`**
+
+```ts
+export interface ROUTES_DATA {
+  HOME: string;
+  ROOMS: string;
+  ROOM_DETAILS: string;
+  LOGIN: string;
+  REGISTER: string;
+  PROFILE: string;
+  ADMIN: string;
+  NOT_FOUND: string;
+}
+
+export const ROUTES: ROUTES_DATA = {
+  HOME: "/",
+  ROOMS: "/rooms",
+  ROOM_DETAILS: "/rooms/:id",
+  LOGIN: "/login",
+  REGISTER: "/register",
+  PROFILE: "/profile",
+  ADMIN: "/admin",
+  NOT_FOUND: "*",
+};
+
+// Menu links that every visitor sees: name in the menu -> route
+export const NAVIGATION_MENU_ROUTES = {
+  Home: ROUTES.HOME,
+  Rooms: ROUTES.ROOMS,
+};
+```
+
+| Что | Как использовать |
+|---|---|
+| Обычный адрес | `<Link to={ROUTES.ROOMS}>`, `navigate(ROUTES.PROFILE)`, `<Route path={ROUTES.ROOMS} ... />` |
+| Адрес с `:id` | `generatePath(ROUTES.ROOM_DETAILS, { id: "5" })` → `/rooms/5` |
+| Меню | `Header` выводит `NAVIGATION_MENU_ROUTES` через `map`. `Admin`, `Login` и имя гостя зависят от пользователя, поэтому они в `Header` отдельно |
+
+`NAVIGATION_MENU_ROUTES` здесь объект, а не `enum`: в `tsconfig.app.json` включён `erasableSyntaxOnly`, и с `enum` `tsc` выдаст ошибку.
 
 **Создать** Header, Footer и Layout. На место `<Outlet />` роутер подставляет текущую страницу.
 
@@ -647,6 +203,7 @@ export const StyledNavLink = styled(NavLink)`
 **`src/components/layout/Header/Header.tsx`**
 
 ```tsx
+import { NAVIGATION_MENU_ROUTES, ROUTES } from "../../../constants/routes";
 import { useCurrentUser } from "../../../context/useCurrentUser";
 import { HeaderComponent, Nav, StyledNavLink } from "./styles";
 
@@ -657,13 +214,18 @@ function Header() {
     <HeaderComponent>
       <strong>AIT Lux Hotel</strong>
       <Nav>
-        <StyledNavLink to="/">Home</StyledNavLink>
-        <StyledNavLink to="/rooms">Rooms</StyledNavLink>
-        <StyledNavLink to="/admin">Admin</StyledNavLink>
+        {Object.entries(NAVIGATION_MENU_ROUTES).map(([name, path]) => (
+          <StyledNavLink key={path} to={path}>
+            {name}
+          </StyledNavLink>
+        ))}
+        {user?.userType === "ADMIN" && (
+          <StyledNavLink to={ROUTES.ADMIN}>Admin</StyledNavLink>
+        )}
         {user ? (
-          <StyledNavLink to="/profile">{user.name}</StyledNavLink>
+          <StyledNavLink to={ROUTES.PROFILE}>{user.name}</StyledNavLink>
         ) : (
-          <StyledNavLink to="/register">Register</StyledNavLink>
+          <StyledNavLink to={ROUTES.LOGIN}>Login</StyledNavLink>
         )}
       </Nav>
     </HeaderComponent>
@@ -738,7 +300,7 @@ function Layout() {
 export default Layout;
 ```
 
-**Заменить** `main.tsx`:
+**Заменить** `main.tsx`. Здесь подключаются роутер и `CurrentUserProvider` из шага 6:
 
 **`src/main.tsx`**
 
@@ -765,6 +327,7 @@ createRoot(document.getElementById("root")!).render(
 ```tsx
 import { Route, Routes } from "react-router";
 
+import { ROUTES } from "./constants/routes";
 import GlobalStyles from "./styles/GlobalStyles";
 import Layout from "./components/layout/Layout/Layout";
 
@@ -774,8 +337,11 @@ function App() {
       <GlobalStyles />
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<h1>Welcome to AIT Lux Hotel</h1>} />
-          <Route path="*" element={<h1>Page not found</h1>} />
+          <Route
+            path={ROUTES.HOME}
+            element={<h1>Welcome to AIT Lux Hotel</h1>}
+          />
+          <Route path={ROUTES.NOT_FOUND} element={<h1>Page not found</h1>} />
         </Route>
       </Routes>
     </>
@@ -785,7 +351,7 @@ function App() {
 export default App;
 ```
 
-**Как добавлять страницу:** импорт вверху `App.tsx` и одна строка `<Route>` перед `path="*"`. Готовый `App.tsx` есть в шаге 12.
+**Как добавлять страницу:** адрес в `routes.ts` (для этого проекта все уже есть), импорт вверху `App.tsx` и одна строка `<Route>` перед `ROUTES.NOT_FOUND`. Готовый `App.tsx` есть в шаге 12.
 
 ---
 
@@ -873,6 +439,9 @@ export const DetailsLink = styled(Link)`
 **`src/features/rooms/components/RoomCard/RoomCard.tsx`**
 
 ```tsx
+import { generatePath } from "react-router";
+
+import { ROUTES } from "../../../../constants/routes";
 import { formatPrice } from "../../../../utils/formatPrice";
 import { type RoomCardProps } from "./types";
 import { Card, DetailsLink, Status } from "./styles";
@@ -888,7 +457,11 @@ function RoomCard({ room }: RoomCardProps) {
       <Status $isBooked={room.isBooked}>
         {room.isBooked ? "Booked" : "Available"}
       </Status>
-      <DetailsLink to={`/rooms/${room.id}`}>Details</DetailsLink>
+      <DetailsLink
+        to={generatePath(ROUTES.ROOM_DETAILS, { id: String(room.id) })}
+      >
+        Details
+      </DetailsLink>
     </Card>
   );
 }
@@ -1044,10 +617,10 @@ export default RoomList;
 ```tsx
 import RoomList from "./pages/rooms/RoomList";
 
-<Route path="/rooms" element={<RoomList />} />
+<Route path={ROUTES.ROOMS} element={<RoomList />} />
 ```
 
-**Проверка:** откройте `/rooms`. Если пусто, создайте номер через `http://localhost:3000/swagger`.
+**Проверка:** откройте `/rooms`. Если пусто, номеров в базе ещё нет: их создаёт админ в шаге 12.
 
 ---
 
@@ -1156,6 +729,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import Button from "../../components/common/Button/Button";
 import Spinner from "../../components/common/Spinner/Spinner";
+import { ROUTES } from "../../constants/routes";
 import { useCurrentUser } from "../../context/useCurrentUser";
 import { useBookRoom } from "../../features/booking/hooks/useBookRoom";
 import { useRoom } from "../../features/rooms/hooks/useRoom";
@@ -1173,7 +747,7 @@ function RoomDetails() {
 
   const handleBook = async () => {
     if (await book(room.id)) {
-      navigate("/profile");
+      navigate(ROUTES.PROFILE);
     }
   };
 
@@ -1187,7 +761,7 @@ function RoomDetails() {
 
       {!user && (
         <p>
-          <Link to="/register">Register</Link> to book this room
+          <Link to={ROUTES.LOGIN}>Login</Link> to book this room
         </p>
       )}
       {user?.room && <p>You already have a booked room</p>}
@@ -1210,14 +784,16 @@ export default RoomDetails;
 ```tsx
 import RoomDetails from "./pages/rooms/RoomDetails";
 
-<Route path="/rooms/:id" element={<RoomDetails />} />
+<Route path={ROUTES.ROOM_DETAILS} element={<RoomDetails />} />
 ```
 
-**Проверка:** на `/rooms/1` кнопка неактивна и есть ссылка на регистрацию. Это правильно: пользователя ещё нет.
+**Проверка:** на странице любого номера кнопка неактивна и есть ссылка на вход. Это правильно: вы ещё не вошли.
 
 ---
 
-## Шаг 10. Регистрация и профиль
+## Шаг 10. Вход, регистрация и профиль
+
+`login` и `register` возвращают токен. `signIn` сохраняет его и загружает пользователя, после этого страница сама переходит в профиль.
 
 **Проверка полей.** Правила для имени, пароля и телефона те же, что в `CreateUserDto`:
 
@@ -1269,16 +845,93 @@ export const Form = styled.form`
 `;
 ```
 
+**`src/pages/profile/Login.tsx`**
+
+```tsx
+import { useState, type ChangeEvent, type SubmitEvent } from "react";
+import { Link, Navigate } from "react-router";
+
+import Button from "../../components/common/Button/Button";
+import Input from "../../components/common/Input/Input";
+import { ROUTES } from "../../constants/routes";
+import { useCurrentUser } from "../../context/useCurrentUser";
+import { login } from "../../features/auth/auth.service";
+import { getErrorMessage } from "../../utils/apiClient";
+import { Form } from "./styles";
+
+function Login() {
+  const { user, signIn } = useCurrentUser();
+  const [values, setValues] = useState({ email: "", password: "" });
+  const [serverError, setServerError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
+  if (user) return <Navigate to={ROUTES.PROFILE} replace />;
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setValues({ ...values, [event.target.name]: event.target.value });
+  };
+
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    setIsLoading(true);
+    setServerError("");
+    try {
+      const { accessToken } = await login(values);
+      await signIn(accessToken);
+    } catch (error) {
+      setServerError(getErrorMessage(error));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <h1>Login</h1>
+      <Form onSubmit={handleSubmit} noValidate>
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          label="Email"
+          placeholder="john@example.com"
+          value={values.email}
+          onChange={handleChange}
+        />
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          label="Password"
+          placeholder="Password"
+          value={values.password}
+          onChange={handleChange}
+        />
+        <Button name="Login" type="submit" disabled={isLoading} />
+        {serverError && <p role="alert">{serverError}</p>}
+      </Form>
+      <p>
+        No account yet? <Link to={ROUTES.REGISTER}>Register</Link>
+      </p>
+    </>
+  );
+}
+
+export default Login;
+```
+
 **`src/pages/profile/Register.tsx`**
 
 ```tsx
 import { useState, type ChangeEvent, type SubmitEvent } from "react";
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 
 import Button from "../../components/common/Button/Button";
 import Input from "../../components/common/Input/Input";
+import { ROUTES } from "../../constants/routes";
 import { useCurrentUser } from "../../context/useCurrentUser";
-import { createUser } from "../../features/users/users.service";
+import { register } from "../../features/auth/auth.service";
 import {
   validateUser,
   type UserFormErrors,
@@ -1287,7 +940,7 @@ import { getErrorMessage } from "../../utils/apiClient";
 import { Form } from "./styles";
 
 function Register() {
-  const { user, setUser } = useCurrentUser();
+  const { user, signIn } = useCurrentUser();
   const [values, setValues] = useState({
     name: "",
     email: "",
@@ -1299,7 +952,7 @@ function Register() {
   const [isLoading, setIsLoading] = useState(false);
 
   // A registered user goes straight to the profile
-  if (user) return <Navigate to="/profile" replace />;
+  if (user) return <Navigate to={ROUTES.PROFILE} replace />;
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     setValues({ ...values, [event.target.name]: event.target.value });
@@ -1315,7 +968,8 @@ function Register() {
     setIsLoading(true);
     setServerError("");
     try {
-      setUser(await createUser(values));
+      const { accessToken } = await register(values);
+      await signIn(accessToken);
     } catch (error) {
       setServerError(getErrorMessage(error));
     } finally {
@@ -1373,6 +1027,9 @@ function Register() {
         <Button name="Register" type="submit" disabled={isLoading} />
         {serverError && <p role="alert">{serverError}</p>}
       </Form>
+      <p>
+        Already have an account? <Link to={ROUTES.LOGIN}>Login</Link>
+      </p>
     </>
   );
 }
@@ -1441,7 +1098,11 @@ function EditProfileForm({ user }: { user: User }) {
         onChange={(event) => setPhone(event.target.value)}
         error={phoneError}
       />
-      <Button name="Save" type="submit" disabled={!!nameError || !!phoneError} />
+      <Button
+        name="Save"
+        type="submit"
+        disabled={!!nameError || !!phoneError}
+      />
       {message && <p role="status">{message}</p>}
     </Form>
   );
@@ -1459,6 +1120,7 @@ import { Link, Navigate } from "react-router";
 import Button from "../../components/common/Button/Button";
 import Modal from "../../components/common/Modal/Modal";
 import Spinner from "../../components/common/Spinner/Spinner";
+import { ROUTES } from "../../constants/routes";
 import { useCurrentUser } from "../../context/useCurrentUser";
 import { useCancelBooking } from "../../features/booking/hooks/useCancelBooking";
 import { deleteUser } from "../../features/users/users.service";
@@ -1467,18 +1129,18 @@ import { formatPrice } from "../../utils/formatPrice";
 import EditProfileForm from "./EditProfileForm";
 
 function Profile() {
-  const { user, isLoading, setUser } = useCurrentUser();
+  const { user, isLoading, signOut } = useCurrentUser();
   const { cancel, isLoading: isCancelling, error } = useCancelBooking();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
   if (isLoading) return <Spinner />;
-  if (!user) return <Navigate to="/register" replace />;
+  if (!user) return <Navigate to={ROUTES.LOGIN} replace />;
 
   const handleDelete = async () => {
     try {
       await deleteUser(user.id);
-      setUser(null);
+      signOut();
     } catch (err) {
       setDeleteError(getErrorMessage(err));
     }
@@ -1505,7 +1167,7 @@ function Profile() {
         </>
       ) : (
         <p>
-          No booking yet. <Link to="/rooms">Choose a room</Link>
+          No booking yet. <Link to={ROUTES.ROOMS}>Choose a room</Link>
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -1513,6 +1175,7 @@ function Profile() {
       <h2>Edit profile</h2>
       <EditProfileForm user={user} />
 
+      <Button name="Logout" onClick={signOut} />
       <Button
         name="Delete profile"
         isRed
@@ -1535,14 +1198,16 @@ export default Profile;
 **Изменить** `App.tsx`:
 
 ```tsx
+import Login from "./pages/profile/Login";
 import Register from "./pages/profile/Register";
 import Profile from "./pages/profile/Profile";
 
-<Route path="/register" element={<Register />} />
-<Route path="/profile" element={<Profile />} />
+<Route path={ROUTES.LOGIN} element={<Login />} />
+<Route path={ROUTES.REGISTER} element={<Register />} />
+<Route path={ROUTES.PROFILE} element={<Profile />} />
 ```
 
-**Проверка:** регистрация → F5 (вы остались в профиле) → бронь номера → отмена брони.
+**Проверка:** регистрация → F5 (вы остались в профиле) → `Logout` → вход с тем же email. Если номера уже есть, проверьте бронь и отмену.
 
 ---
 
@@ -1645,6 +1310,7 @@ export default AiChat;
 import { Link } from "react-router";
 
 import Spinner from "../../components/common/Spinner/Spinner";
+import { ROUTES } from "../../constants/routes";
 import AiChat from "../../features/ai/components/AiChat/AiChat";
 import RoomCard from "../../features/rooms/components/RoomCard/RoomCard";
 import { RoomGrid } from "../../features/rooms/components/RoomCard/styles";
@@ -1666,7 +1332,7 @@ function Home() {
           <RoomCard key={room.id} room={room} />
         ))}
       </RoomGrid>
-      <Link to="/rooms">All rooms</Link>
+      <Link to={ROUTES.ROOMS}>All rooms</Link>
 
       <AiChat />
     </>
@@ -1676,25 +1342,31 @@ function Home() {
 export default Home;
 ```
 
-**Изменить** `App.tsx`: добавить импорт и заменить старую строку с `path="/"`:
+**Изменить** `App.tsx`: добавить импорт и заменить старую строку с `ROUTES.HOME`:
 
 ```tsx
 import Home from "./pages/home/Home";
 
-<Route path="/" element={<Home />} />
+<Route path={ROUTES.HOME} element={<Home />} />
 ```
 
 ---
 
 ## Шаг 12. Админка
 
-> На бэкенде нет проверки прав, поэтому `/admin` может открыть любой. Для учебного проекта это допустимо, для реального – нет.
+Права проверяет бэкенд (`AdminGuard`). Фронтенд только скрывает страницу и ссылку от остальных.
 
-| Ограничение бэкенда | Что это значит здесь |
+**Первый админ.** Через API создать его нельзя. Зарегистрируйтесь, один раз выполните запрос в базе и нажмите F5:
+
+```sql
+UPDATE "user" SET user_type = 'ADMIN' WHERE email = 'your@email.com';
+```
+
+| Особенность бэкенда | Что это значит здесь |
 |---|---|
-| Роль не приходит в ответе | Можно назначить роль, но нельзя показать текущую |
 | `GET /users` возвращает только активных | Для восстановления `id` удалённого пользователя вводится вручную |
 | При смене типа номера цена не проверяется | После смены типа цена может быть ниже минимальной |
+| Админ может снять роль с самого себя | На странице кнопки роли в своей строке неактивны |
 
 Минимальные цены те же, что в `RoomPriceValidation`:
 
@@ -1931,6 +1603,7 @@ import { useState } from "react";
 import Button from "../../components/common/Button/Button";
 import Input from "../../components/common/Input/Input";
 import Spinner from "../../components/common/Spinner/Spinner";
+import { useCurrentUser } from "../../context/useCurrentUser";
 import { useUsers } from "../../features/users/hooks/useUsers";
 import { restoreUser, setUserRole } from "../../features/users/users.service";
 import { USER_ROLES } from "../../features/users/users.types";
@@ -1938,6 +1611,7 @@ import { getErrorMessage } from "../../utils/apiClient";
 import { Row } from "./styles";
 
 function AdminUsers() {
+  const { user: currentUser } = useCurrentUser();
   const { users, isLoading, error, reload } = useUsers();
   const [restoreId, setRestoreId] = useState("");
   const [message, setMessage] = useState("");
@@ -1981,13 +1655,14 @@ function AdminUsers() {
       {users.map((user) => (
         <Row key={user.id}>
           <span>
-            #{user.id} {user.name}, {user.email}
+            #{user.id} {user.name}, {user.email}, {user.userType}
           </span>
           <span>{user.room ? `Room ${user.room.number}` : "No booking"}</span>
           {USER_ROLES.map((role) => (
             <Button
               key={role}
               name={`Set ${role}`}
+              disabled={user.userType === role || user.id === currentUser?.id}
               onClick={() =>
                 run(
                   () => setUserRole(user.id, role),
@@ -2008,10 +1683,20 @@ export default AdminUsers;
 **`src/pages/admin/Admin.tsx`**
 
 ```tsx
+import { Navigate } from "react-router";
+
+import Spinner from "../../components/common/Spinner/Spinner";
+import { ROUTES } from "../../constants/routes";
+import { useCurrentUser } from "../../context/useCurrentUser";
 import AdminRooms from "./AdminRooms";
 import AdminUsers from "./AdminUsers";
 
 function Admin() {
+  const { user, isLoading } = useCurrentUser();
+
+  if (isLoading) return <Spinner />;
+  if (user?.userType !== "ADMIN") return <Navigate to={ROUTES.HOME} replace />;
+
   return (
     <>
       <h1>Admin</h1>
@@ -2031,11 +1716,13 @@ export default Admin;
 ```tsx
 import { Route, Routes } from "react-router";
 
+import { ROUTES } from "./constants/routes";
 import GlobalStyles from "./styles/GlobalStyles";
 import Layout from "./components/layout/Layout/Layout";
 import Home from "./pages/home/Home";
 import RoomList from "./pages/rooms/RoomList";
 import RoomDetails from "./pages/rooms/RoomDetails";
+import Login from "./pages/profile/Login";
 import Register from "./pages/profile/Register";
 import Profile from "./pages/profile/Profile";
 import Admin from "./pages/admin/Admin";
@@ -2046,13 +1733,14 @@ function App() {
       <GlobalStyles />
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/rooms" element={<RoomList />} />
-          <Route path="/rooms/:id" element={<RoomDetails />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/admin" element={<Admin />} />
-          <Route path="*" element={<h1>Page not found</h1>} />
+          <Route path={ROUTES.HOME} element={<Home />} />
+          <Route path={ROUTES.ROOMS} element={<RoomList />} />
+          <Route path={ROUTES.ROOM_DETAILS} element={<RoomDetails />} />
+          <Route path={ROUTES.LOGIN} element={<Login />} />
+          <Route path={ROUTES.REGISTER} element={<Register />} />
+          <Route path={ROUTES.PROFILE} element={<Profile />} />
+          <Route path={ROUTES.ADMIN} element={<Admin />} />
+          <Route path={ROUTES.NOT_FOUND} element={<h1>Page not found</h1>} />
         </Route>
       </Routes>
     </>
@@ -2111,12 +1799,12 @@ import { Card, DetailsLink, RoomImage, Status } from "./styles";
 
 | Из Figma | Куда |
 |---|---|
-| Основной цвет | `--accent`, `--accent-bg`, `--accent-border` в `GlobalStyles.tsx` |
+| Основной цвет | `--accent`, `--accent-bg` в `GlobalStyles.tsx` |
 | Цвет текста и рамок | `--text`, `--text-h`, `--border` в `GlobalStyles.tsx` |
 | Шрифты | `--sans`, `--heading` в `GlobalStyles.tsx` |
 | Цвет и высота кнопок | `components/common/Button/styles.ts` (сейчас синий цвет задан прямо там) |
 | Меню и подвал | `styles.ts` в `Header` и `Footer` |
-| Секции главной | Новые компоненты в `src/pages/home/`, создавать как в шаге 5 |
+| Секции главной | Новые компоненты в `src/pages/home/`, создавать по таблице «Как создать новый компонент» |
 
 Даты заезда, оплату и отзывы из макета не переносите: на бэкенде их нет.
 
@@ -2129,15 +1817,20 @@ npm run lint
 npm run build
 ```
 
+Действия 1–9 выполняйте как обычный гость, 10–12 – как админ.
+
 | № | Действие | Результат |
 |---|---|---|
 | 1 | Отправить пустую форму регистрации | Ошибки под полями |
-| 2 | Зарегистрироваться | Открылся профиль |
-| 3 | Зарегистрировать тот же email ещё раз в режиме инкогнито | Ошибка «this email is already exists» |
-| 4 | Нажать F5 | Пользователь остался |
-| 5 | Забронировать номер | Номер виден в профиле |
-| 6 | Открыть другой номер | Кнопка неактивна: у гостя уже есть бронь |
-| 7 | Отменить бронь | Номер снова `Available` |
-| 8 | Создать LUX за 100 в `/admin` | Ошибка о минимальной цене |
-| 9 | Удалить профиль | Открылась регистрация |
-| 10 | Открыть сайт на ширине телефона | Ничего не выходит за край экрана |
+| 2 | Зарегистрироваться | Открылся профиль, ссылки Admin в меню нет |
+| 3 | Нажать F5 | Пользователь остался |
+| 4 | Нажать `Logout`, войти с неверным паролем | Ошибка `Invalid email or password` |
+| 5 | Войти с верным паролем | Открылся профиль |
+| 6 | Открыть `/admin` | Открылась главная |
+| 7 | Забронировать номер | Номер виден в профиле, у других номеров кнопка неактивна |
+| 8 | Отменить бронь | Номер снова `Available` |
+| 9 | Удалить профиль | Открылся вход; войти с этими данными нельзя |
+| 10 | Создать LUX за 100 в `/admin` | Ошибка о минимальной цене |
+| 11 | Создать LUX за 1500, сменить тип, удалить | Список обновляется после каждого действия |
+| 12 | Восстановить удалённого гостя по `id` | Гость снова в списке |
+| 13 | Открыть сайт на ширине телефона | Ничего не выходит за край экрана |

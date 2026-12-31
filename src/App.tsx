@@ -1,20 +1,22 @@
-import GlobalStyles from "./styles/GlobalStyles";
+import { Route, Routes } from "react-router";
 
-import Button from "./components/common/Button/Button";
-import Input from "./components/common/Input/Input";
+import { ROUTES } from "./constants/routes";
+import GlobalStyles from "./styles/GlobalStyles";
+import Layout from "./components/layout/Layout";
 
 function App() {
   return (
     <>
       <GlobalStyles />
-
-      <Button name="Get"/>
-      <Input
-        id="alskdjf"
-        name="Input_Example"
-        placeholder="Forom"
-        label="Lable_Exmple"
-      />
+      <Routes>
+        <Route element={<Layout />}>
+          <Route
+            path={ROUTES.HOME}
+            element={<h1>Welcom to AIT Lux Hotel</h1>}
+          />
+          <Route path={ROUTES.NOT_FOUND} element={<h1>Page not found</h1>} />
+        </Route>
+      </Routes>
     </>
   );
 }
